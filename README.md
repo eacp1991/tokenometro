@@ -2,88 +2,72 @@
 
 > **Tokenômetro helps Claude Code users see context pressure, preserve RTK savings, and avoid dangerous shell rewrites.**
 
-Status: **v0 scaffold** — recipiente, não produto. Implementação real em CP2+.
+v1.0 — open source, MIT, local-only.
 
 ---
 
 ## What it does
 
-- **Real-time HUD** (`statusline/tokenometro.sh`) — statusLine que mostra rate-limit 5h/weekly, context window, ETA reset, total de tokens e cache hit %.
-- **SafeRTK Adapter** (`savings/smart_hook.sh`) — wrapper defensivo do RTK hook. Detecta 4 padrões de shell que **não** podem ser reescritos sem risco e bypassa pra eles. Comandos seguros continuam economizando via RTK normal.
-- **Safety bypass** — os 4 padrões protegidos:
+Tokenômetro tem duas peças que se complementam:
+
+- **HUD em tempo real** (`statusline/tokenometro.sh`) — substitui o statusLine do Claude Code com uma linha que mostra rate-limit 5h/weekly, % do context window, ETA do reset, total de tokens e cache hit %.
+- **SafeRTK Adapter** (`savings/smart_hook.sh`) — wrapper defensivo do RTK hook. Detecta 4 padrões de shell que **não** podem ser reescritos sem risco e bypassa pra eles. Comandos seguros continuam economizando tokens via RTK normal.
+
+## Features
+
+- Real-time rate-limit + context window HUD via `statusLine` do Claude Code
+- Color-coded bar (verde/amarelo/laranja/vermelho conforme uso 5h)
+- Theme `default` (neutro) ou `lumina` (opt-in via env var)
+- Economy mode opcional — destaque visual quando context window passa de um threshold
+- SafeRTK bypassa 4 padrões shell historicamente perigosos:
   - `head|tail ... | (mv|cp|tee|sponge|rsync|dd)` — pipe destrutivo
   - `head|tail > file` — redirect com risco de truncate
-  - `ls -l/-la <single-dir>` — over-compression que esconde conteúdo
-  - `find ... -exec ...` — reescrita incorreta de action arguments
-
-### Requirements
-
-- **RTK pre-installed and on PATH** — SafeRTK não substitui o RTK; só adiciona uma camada defensiva antes dele. Instale o RTK upstream primeiro (`rtk --version` precisa funcionar).
-- **bash 4+** e **jq** — para o statusLine.
-- **python3** — usado pelo SafeRTK pra extrair o comando do payload JSON.
-
-### Configuration
-
-Persistent config opcional em `~/.tokenometro/config` (formato shell `KEY="value"`).
-
-Env vars suportadas pelo statusLine:
-
-| Var | Default | Efeito |
-|---|---|---|
-| `TOKENOMETRO_TZ` | detecta via `date +%Z` | timezone do reset ETA |
-| `TOKENOMETRO_THEME` | `default` (neutral) | `lumina` é um preset opt-in com header alternativo |
-| `TOKENOMETRO_ECONOMY_MODE` | `off` | `on` ativa alerta visual ⚠ quando context window ≥ threshold |
-| `TOKENOMETRO_ECONOMY_THRESHOLD` | `60` | percentual do context window pra disparar o alerta |
-| `TOKENOMETRO_DEBUG_PAYLOAD` | `0` | `1` persiste o último payload em `~/.tokenometro/last_payload.json` |
-
-Env vars suportadas pelo SafeRTK:
-
-| Var | Default | Efeito |
-|---|---|---|
-| `SAFERTK_DRY_RUN` | `0` | `1` imprime a decisão (BYPASS/DELEGATE) sem executar |
+  - `ls -l/-la` (com ou sem path) — RTK over-compresses
+  - `find ... -exec ...` — RTK reescreve action incorretamente
+- `--dry-run` em install/uninstall + SafeRTK
+- Atomic edit + auto-rollback de `~/.claude/settings.json`
+- Sandbox dedicado em `~/.tokenometro/{bin,backups,logs}`
 
 ## Installation
 
-Tokenômetro v1.0 já tem instalador real e reversível. **Roda localmente, sem chamadas remotas.**
-
 ```bash
-# Dentro do clone do repo:
-bash install.sh --dry-run    # mostra o plano sem alterar nada
-bash install.sh              # instala
+git clone https://github.com/eacp1991/tokenometro.git
+cd tokenometro
+bash install.sh --dry-run     # preview, escreve nada
+bash install.sh               # instala
 ```
 
-O `install.sh` faz:
+O `install.sh`:
 
-1. Cria `~/.tokenometro/{bin,backups,logs}` (modo `700`).
-2. Copia `statusline/tokenometro.sh` → `~/.tokenometro/bin/tokenometro.sh`.
-3. Copia `savings/smart_hook.sh` → `~/.tokenometro/bin/safertk_hook.sh`.
-4. Faz **backup atômico** de `~/.claude/settings.json` → `~/.tokenometro/backups/settings.json.<timestamp>.bak`.
-5. Edita `~/.claude/settings.json` via Python stdlib (write em tempfile → validate JSON → `mv` atômico). Adiciona o `statusLine` e injeta o hook SafeRTK em posição 0 do `hooks.PreToolUse[Bash]`. Hooks existentes (ex: `pre_codex_call.sh`) são preservados.
-6. Se a validação JSON falhar pós-edit, faz **auto-rollback** a partir do backup.
+1. Cria `~/.tokenometro/{bin,backups,logs}` (mode `700`).
+2. Copia `statusline/tokenometro.sh` → `~/.tokenometro/bin/tokenometro.sh` (executável).
+3. Copia `savings/smart_hook.sh` → `~/.tokenometro/bin/safertk_hook.sh` (executável).
+4. **Backup atômico** de `~/.claude/settings.json` → `~/.tokenometro/backups/settings.json.<timestamp>.bak`.
+5. Edita `~/.claude/settings.json` via Python stdlib (write em tempfile → validate JSON → `mv` atômico):
+   - Adiciona o `statusLine` apontando pra `~/.tokenometro/bin/tokenometro.sh`.
+   - Injeta o hook `safertk_hook.sh` em posição 0 do `hooks.PreToolUse[Bash]`.
+   - Hooks existentes (outros) são preservados.
+6. **Auto-rollback** se a validação JSON do resultado falhar.
 
-> **Importante:** hooks e statusLine no Claude Code só carregam no boot da sessão. Após instalar, abra uma **nova sessão Claude Code** pra ver o efeito.
+> **Importante:** hooks e statusLine do Claude Code podem requerer uma **nova sessão** pra carregar. Se o efeito não aparecer imediatamente, feche e abra o Claude Code.
 
 ## Uninstall / Rollback
 
-Confiança antes de magia — o `uninstall.sh` é tão cuidadoso quanto o `install.sh`.
-
 ```bash
-bash uninstall.sh --dry-run                          # mostra plano
+bash uninstall.sh --dry-run                          # preview
 bash uninstall.sh                                    # restaura backup mais recente
-bash uninstall.sh --backup <path-to-.bak>            # restaura um backup específico
+bash uninstall.sh --backup <path-to-.bak>            # backup específico
 ```
 
 O `uninstall.sh`:
 
-1. Descobre o backup mais recente em `~/.tokenometro/backups/` (ou usa `--backup` se você especificar).
-2. Valida o backup com `python3 -m json.tool` **antes** de copiar.
+1. Descobre o backup mais recente em `~/.tokenometro/backups/`.
+2. Valida o backup com `python3 -m json.tool` **antes** de restaurar.
 3. Restaura `~/.claude/settings.json` atomicamente.
-4. Remove apenas os binários em `~/.tokenometro/bin/`. Backups e logs ficam preservados.
-5. É **idempotente**: rodar duas vezes não erra.
+4. Remove apenas binários em `~/.tokenometro/bin/`. Backups e logs ficam preservados.
+5. É **idempotente**: rodar 2× não erra.
 
 ### Rollback de emergência (manual)
-
-Se algo der errado e o `uninstall.sh` não rodar, restauração manual é trivial:
 
 ```bash
 LATEST_BAK=$(ls -t ~/.tokenometro/backups/settings.json.*.bak | head -1)
@@ -92,11 +76,21 @@ cp "$LATEST_BAK" ~/.claude/settings.json
 
 E abrir uma nova sessão Claude Code.
 
-## Dogfood status
+## Testing
 
-v1.0 está em **dogfood local** (autor instala em si mesmo antes de envolver outros). Relatório atual: [`DOGFOOD_LOCAL_20260513.md`](DOGFOOD_LOCAL_20260513.md).
+Suíte local reproduzível:
 
-Template em branco em [`docs/dogfood-report-template.md`](docs/dogfood-report-template.md) — abra um issue colando o relatório se for testar e quiser contribuir feedback.
+```bash
+bash tests/smoke.sh
+```
+
+Rodadas:
+
+- `tests/smoke_statusline.sh` — 3 fixtures (low/mid/high context) + invariants (header default, theme opt-in, JSON mínimo, economy mode).
+- `tests/smoke_safertk.sh` — mock RTK self-contained dentro de `mktemp -d`, 10 fixtures (3 safe + 7 danger). Safe delega, danger bypassa, log file populado.
+- `tests/audit_no_private_strings.sh` — grep contra 12 strings privadas. Zero matches obrigatório.
+
+CI matrix em `.github/workflows/ci.yml` roda `ubuntu-latest` + `macos-latest`. **CI não instala RTK real** — usa mock self-contained.
 
 ## Security & Privacy
 
@@ -104,43 +98,55 @@ Compromissos públicos:
 
 - **Local-only.** Tokenômetro **não faz** chamadas a serviços remotos. Nenhuma.
 - **No telemetry.** Não coleta uso, instalações, errors, nada.
-- **No remote calls.** Não baixa updates automaticamente. Você atualiza manualmente quando quiser.
-- **Filesystem footprint mínimo:** `~/.tokenometro/` (logs próprios) + 1 entrada em `~/.claude/settings.json`. Backup automático antes de modificar `settings.json`.
+- **No remote calls.** Não baixa updates automaticamente. Você atualiza manualmente.
+- **No memory scanning.** Não lê suas conversas, sessions, ou arquivos pessoais. Não acessa Claude Code transcripts.
+- **No email capture.** Sem signup, sem analytics, sem newsletter.
+- **Filesystem footprint mínimo:** `~/.tokenometro/` (logs próprios) + 1 entrada em `~/.claude/settings.json` (com backup automático).
 
 Auditável em qualquer commit — sem deps externos no runtime path.
 
-## Rollback procedure
+## Requirements
 
-Se algo quebrar:
+- **bash 4+**
+- **jq** — usado pelo statusLine pra parsear JSON
+- **python3** — usado pelo SafeRTK pra extrair command do hook payload, e pelo install.sh pra edit seguro de `settings.json`
+- **RTK** instalado e no PATH — SafeRTK delega comandos seguros pro RTK upstream. SafeRTK **não substitui** o RTK; só adiciona uma camada defensiva antes dele.
 
-1. **Primeiro caminho:** `bash uninstall.sh` (mais rápido, reverte settings.json + remove namespace)
-2. **Fallback manual:**
-   - Editar `~/.claude/settings.json` removendo a key `statusLine` e o hook PreToolUse criado pelo Tokenômetro
-   - `rm -rf ~/.tokenometro/`
-3. **Backup** está em `~/.tokenometro/backups/settings.json.pre-tokenometro.<timestamp>` (criado pelo install.sh)
+### Configuration
 
-## Testing
-
-Suíte local reproduzível em `tests/`:
+Persistent config opcional em `~/.tokenometro/config` (formato shell `KEY="value"`):
 
 ```bash
-bash tests/smoke.sh
+TOKENOMETRO_THEME="lumina"
+TOKENOMETRO_ECONOMY_MODE="on"
+TOKENOMETRO_ECONOMY_THRESHOLD="60"
 ```
 
-Rodadas:
-- `tests/smoke_statusline.sh` — alimenta 3 fixtures (low/mid/high context) ao `statusline/tokenometro.sh` e checa invariants (header default = `Tokenômetro`, header alternativo aparece só com `TOKENOMETRO_THEME=lumina`, JSON mínimo `{}` não crasha, economy mode ativa `⚠ compactar` quando configurado).
-- `tests/smoke_safertk.sh` — cria um **mock RTK** dentro de `mktemp -d` e força `HOME=$TMPDIR` pra não tocar o ambiente real. Roda 8 fixtures (3 safe + 5 danger): safe delega pro mock RTK (sentinel `MOCK_RTK_CALLED` no stdout), danger bypassa (stdout vazio + log line `BYPASS reason=...`). Cleanup via `trap` no exit.
-- `tests/audit_no_private_strings.sh` — grep contra lista fixa de strings privadas/internas. Zero matches obrigatório, exceto theme opt-in autorizado.
+Env vars suportadas:
 
-CI matrix em `.github/workflows/ci.yml` roda `ubuntu-latest` + `macos-latest`. **Não instala RTK real no runner** — o teste é da lógica do SafeRTK Adapter, não do RTK upstream. O mock está dentro do próprio `smoke_safertk.sh`.
+| Var | Default | Efeito |
+|---|---|---|
+| `TOKENOMETRO_TZ` | detecta via `date +%Z` | timezone do reset ETA |
+| `TOKENOMETRO_THEME` | `default` (neutro) | `lumina` é um preset opt-in com header alternativo |
+| `TOKENOMETRO_ECONOMY_MODE` | `off` | `on` ativa alerta visual ⚠ quando context window ≥ threshold |
+| `TOKENOMETRO_ECONOMY_THRESHOLD` | `60` | percentual do context window pra disparar o alerta |
+| `TOKENOMETRO_DEBUG_PAYLOAD` | `0` | `1` persiste o último payload em `~/.tokenometro/last_payload.json` |
+| `SAFERTK_DRY_RUN` | `0` | `1` imprime a decisão (BYPASS/DELEGATE) do hook sem executar |
+
+## Known limitations
+
+- **SafeRTK BYPASS é log-only, não block.** O wrapper detecta padrões perigosos e **bypassa** a reescrita do RTK pra preservar semântica original — mas não bloqueia o comando. A decisão de design é não travar workflow. Se você quiser block, pode envelopar o hook com sua própria lógica (issue em aberto pra v1.1).
+- **Multi-line commands no log viram cmd único.** O JSON que o Claude Code envia ao hook serializa multi-line shell em uma string só. Forensic funciona; parsing automático por linha precisaria splittar por `\n`.
+- **Hooks/statusLine podem requerer nova sessão.** Claude Code carrega `settings.json` no boot. Em alguns casos recarrega automaticamente após `install.sh`; em outros precisa de nova sessão. Se não vir efeito, reabra o Claude Code.
+- **Detector (b) regex é genérico.** O regex `\b(head|tail)\b[^|]*>[^|]` pode disparar em comando composto multi-line onde `head/tail` aparece em outra parte da string. O reason text é genérico (`redirect-to-file (truncation risk)`) pra não mentir sobre comando.
 
 ## Roadmap
 
 Ver [docs/roadmap.md](docs/roadmap.md). Sem datas, sem promessas. Issues + reactions guiam priorização.
 
-## License
+## Changelog
 
-MIT — ver [LICENSE](LICENSE).
+Ver [CHANGELOG.md](CHANGELOG.md).
 
 ## Author
 
@@ -149,3 +155,7 @@ Built by Enrico Piovaccari.
 - GitHub: [@enricopiovaccari](https://github.com/eacp1991)
 - Instagram: https://www.instagram.com/enricoacp/
 - LinkedIn: https://www.linkedin.com/in/enrico-piovaccari/
+
+## License
+
+MIT — ver [LICENSE](LICENSE).
