@@ -63,6 +63,8 @@ for f in \
   "$FIXTURES"/danger_head_pipe_write.json \
   "$FIXTURES"/danger_tail_pipe_write.json \
   "$FIXTURES"/danger_ls_la_single.json \
+  "$FIXTURES"/danger_ls_la_no_arg.json \
+  "$FIXTURES"/danger_ls_la_dot.json \
   "$FIXTURES"/danger_find_exec.json \
   "$FIXTURES"/danger_head_redirect.json
 do
@@ -75,7 +77,13 @@ done
 check "log file exists after danger fixtures" "[ -f \"$LOG\" ]"
 if [ -f "$LOG" ]; then
   bypass_count=$(/usr/bin/grep -c 'BYPASS reason=' "$LOG" || echo 0)
-  check "log has at least 5 BYPASS entries (got $bypass_count)" "[ \"$bypass_count\" -ge 5 ]"
+  check "log has at least 7 BYPASS entries (got $bypass_count)" "[ \"$bypass_count\" -ge 7 ]"
+  # Reason text must NOT lie: case (b) detector should say 'redirect-to-file', not 'head/tail redirected'
+  if /usr/bin/grep -q 'reason="head/tail redirected' "$LOG"; then
+    check "reason text never says 'head/tail redirected' (must be generic)" "false"
+  else
+    check "reason text never says 'head/tail redirected' (must be generic)" "true"
+  fi
 fi
 
 # === Dry-run mode ===

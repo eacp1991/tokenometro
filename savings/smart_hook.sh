@@ -79,13 +79,18 @@ if printf '%s' "$CMD" | /usr/bin/grep -qE '\b(head|tail)\b[^|]*\|[^|]*\b(mv|cp|t
   DANGER_REASON="head/tail piped into destructive write"
 
 # (b) head/tail redirected to a file (truncation risk on overlap)
+# Note: regex captures head/tail before a redirect, but the heuristic is by design
+# generic about which command triggered it. Keep the reason text generic too —
+# saying "head/tail" when the firing command was something else is dishonest.
 elif printf '%s' "$CMD" | /usr/bin/grep -qE '\b(head|tail)\b[^|]*>[^|]'; then
-  DANGER_REASON="head/tail redirected to file (truncation risk)"
+  DANGER_REASON="redirect-to-file (truncation risk)"
 
-# (c) ls -l/-la for a single directory with no pipe (RTK can over-compress)
-elif printf '%s' "$CMD" | /usr/bin/grep -qE '^\s*ls\s+-l?[Aa]?l?\s+[^|;&]+$' && \
+# (c) ls -l/-la, with or without an explicit path, no pipe.
+# RTK over-compresses ls output (single dir → looks empty). The path is optional
+# so plain `ls -la` (defaults to cwd) is also covered.
+elif printf '%s' "$CMD" | /usr/bin/grep -qE '^\s*ls\s+-l?[Aa]?l?(\s+[^|;&]+)?\s*$' && \
      ! printf '%s' "$CMD" | /usr/bin/grep -qE '[|;&]'; then
-  DANGER_REASON="ls -l/-la single-dir (RTK over-compresses)"
+  DANGER_REASON="ls -l/-la (RTK over-compresses)"
 
 # (d) find ... -exec ... (RTK may reshape the action arguments)
 elif printf '%s' "$CMD" | /usr/bin/grep -qE '\bfind\b.*-exec\s+'; then
