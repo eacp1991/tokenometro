@@ -52,3 +52,9 @@ jobs:
 
       - name: Run smoke tests (mock RTK is created inside smoke_safertk.sh)
         run: bash tests/smoke.sh
+
+      - name: install.sh --dry-run (no real install in CI)
+        run: bash install.sh --dry-run
+
+      - name: uninstall.sh --dry-run (no real uninstall in CI)
+        run: bash uninstall.sh --dry-run
