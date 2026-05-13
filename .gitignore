@@ -1,0 +1,28 @@
+# Tokenômetro .gitignore — minimal
+
+# macOS / editors
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Backups + local outputs
+*.bak
+*.bak.*
+*.tmp
+*.tmp.*
+test_output_*.txt
+
+# Local logs
+*.log
+logs/
+
+# Local config never committed
+.tokenometro_config.local
+.env
+
+# Build artifacts (none in v1.0, future-proofing)
+node_modules/
+dist/
+build/

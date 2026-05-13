@@ -9,25 +9,33 @@
 set -euo pipefail
 
 cat <<'EOF'
-Tokenômetro installer (v0 scaffold)
-===================================
+Tokenômetro installer (v0.2 — scripts extracted, install logic pending)
+=======================================================================
 
-Implementation is NOT yet shipped. Current state: scaffold only.
+The two real scripts are now in this repo:
+  - statusline/tokenometro.sh
+  - savings/smart_hook.sh
 
-The real install will:
-  - Detect OS (Darwin/Linux) and install jq via brew/apt/dnf
+What the real install will do (NOT yet implemented):
+  - Verify dependencies (jq, python3, and RTK on PATH for SafeRTK)
   - Backup ~/.claude/settings.json to ~/.tokenometro/backups/
-  - Install statusline/tokenometro.sh + savings/smart_hook.sh
-  - Merge JSON config into ~/.claude/settings.json
+  - Copy statusline/tokenometro.sh and savings/smart_hook.sh to ~/.tokenometro/
+  - Merge JSON config into ~/.claude/settings.json:
+      * statusLine pointing to ~/.tokenometro/tokenometro.sh
+      * PreToolUse Bash hook pointing to ~/.tokenometro/smart_hook.sh
   - Print clear next-steps
 
-Public contract (do not break in future revisions):
+Public contract (will not change):
   - Local-only. Never any remote call beyond fetching this script.
   - Backup-first. Never modify settings.json without backup.
   - Idempotent. Re-running must not corrupt state.
   - Reversible. Pair with uninstall.sh that restores backup cleanly.
 
-Wait for CP2/CP3 to land. See README.md for status.
+Until install lands, you can:
+  - Read statusline/tokenometro.sh and pipe a sample JSON to it to preview.
+  - Read savings/smart_hook.sh and run it with --dry-run to test heuristics.
+
+See README.md for status.
 EOF
 
 exit 0

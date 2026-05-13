@@ -6,11 +6,41 @@ Status: **v0 scaffold** — recipiente, não produto. Implementação real em CP
 
 ---
 
-## What it does (planned for v1.0)
+## What it does
 
-- **Real-time HUD** — statusLine que mostra rate-limit 5h/weekly, context window, ETA reset
-- **Savings Adapter** — adapta o RTK preservando savings em comandos comuns
-- **Safety bypass** — bloqueia 4 padrões shell que historicamente causaram corrupção (`head | mv`, `head > file`, `ls -la <single>`, `find -exec`)
+- **Real-time HUD** (`statusline/tokenometro.sh`) — statusLine que mostra rate-limit 5h/weekly, context window, ETA reset, total de tokens e cache hit %.
+- **SafeRTK Adapter** (`savings/smart_hook.sh`) — wrapper defensivo do RTK hook. Detecta 4 padrões de shell que **não** podem ser reescritos sem risco e bypassa pra eles. Comandos seguros continuam economizando via RTK normal.
+- **Safety bypass** — os 4 padrões protegidos:
+  - `head|tail ... | (mv|cp|tee|sponge|rsync|dd)` — pipe destrutivo
+  - `head|tail > file` — redirect com risco de truncate
+  - `ls -l/-la <single-dir>` — over-compression que esconde conteúdo
+  - `find ... -exec ...` — reescrita incorreta de action arguments
+
+### Requirements
+
+- **RTK pre-installed and on PATH** — SafeRTK não substitui o RTK; só adiciona uma camada defensiva antes dele. Instale o RTK upstream primeiro (`rtk --version` precisa funcionar).
+- **bash 4+** e **jq** — para o statusLine.
+- **python3** — usado pelo SafeRTK pra extrair o comando do payload JSON.
+
+### Configuration
+
+Persistent config opcional em `~/.tokenometro/config` (formato shell `KEY="value"`).
+
+Env vars suportadas pelo statusLine:
+
+| Var | Default | Efeito |
+|---|---|---|
+| `TOKENOMETRO_TZ` | detecta via `date +%Z` | timezone do reset ETA |
+| `TOKENOMETRO_THEME` | `default` (neutral) | `lumina` é um preset opt-in com header alternativo |
+| `TOKENOMETRO_ECONOMY_MODE` | `off` | `on` ativa alerta visual ⚠ quando context window ≥ threshold |
+| `TOKENOMETRO_ECONOMY_THRESHOLD` | `60` | percentual do context window pra disparar o alerta |
+| `TOKENOMETRO_DEBUG_PAYLOAD` | `0` | `1` persiste o último payload em `~/.tokenometro/last_payload.json` |
+
+Env vars suportadas pelo SafeRTK:
+
+| Var | Default | Efeito |
+|---|---|---|
+| `SAFERTK_DRY_RUN` | `0` | `1` imprime a decisão (BYPASS/DELEGATE) sem executar |
 
 ## Install
 
