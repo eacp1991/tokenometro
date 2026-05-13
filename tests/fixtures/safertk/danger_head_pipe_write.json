@@ -1,0 +1,1 @@
+{"tool_name":"Bash","tool_input":{"command":"head -10 data.txt | tee output.txt"}}

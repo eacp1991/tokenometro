@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq (Ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: jq version (macOS — preinstalled)
+        if: matrix.os == 'macos-latest'
+        run: jq --version
+
+      - name: python3 version (used by SafeRTK)
+        run: python3 --version
+
+      - name: Make scripts executable
+        run: |
+          chmod +x \
+            statusline/tokenometro.sh \
+            savings/smart_hook.sh \
+            install.sh \
+            uninstall.sh \
+            tests/smoke.sh \
+            tests/smoke_statusline.sh \
+            tests/smoke_safertk.sh \
+            tests/audit_no_private_strings.sh
+
+      - name: Shell syntax check
+        run: |
+          bash -n statusline/tokenometro.sh
+          bash -n savings/smart_hook.sh
+          bash -n install.sh
+          bash -n uninstall.sh
+          bash -n tests/smoke.sh
+          bash -n tests/smoke_statusline.sh
+          bash -n tests/smoke_safertk.sh
+          bash -n tests/audit_no_private_strings.sh
+
+      - name: Run smoke tests (mock RTK is created inside smoke_safertk.sh)
+        run: bash tests/smoke.sh

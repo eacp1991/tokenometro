@@ -83,6 +83,21 @@ Se algo quebrar:
    - `rm -rf ~/.tokenometro/`
 3. **Backup** está em `~/.tokenometro/backups/settings.json.pre-tokenometro.<timestamp>` (criado pelo install.sh)
 
+## Testing
+
+Suíte local reproduzível em `tests/`:
+
+```bash
+bash tests/smoke.sh
+```
+
+Rodadas:
+- `tests/smoke_statusline.sh` — alimenta 3 fixtures (low/mid/high context) ao `statusline/tokenometro.sh` e checa invariants (header default = `Tokenômetro`, header alternativo aparece só com `TOKENOMETRO_THEME=lumina`, JSON mínimo `{}` não crasha, economy mode ativa `⚠ compactar` quando configurado).
+- `tests/smoke_safertk.sh` — cria um **mock RTK** dentro de `mktemp -d` e força `HOME=$TMPDIR` pra não tocar o ambiente real. Roda 8 fixtures (3 safe + 5 danger): safe delega pro mock RTK (sentinel `MOCK_RTK_CALLED` no stdout), danger bypassa (stdout vazio + log line `BYPASS reason=...`). Cleanup via `trap` no exit.
+- `tests/audit_no_private_strings.sh` — grep contra lista fixa de strings privadas/internas. Zero matches obrigatório, exceto theme opt-in autorizado.
+
+CI matrix em `.github/workflows/ci.yml` roda `ubuntu-latest` + `macos-latest`. **Não instala RTK real no runner** — o teste é da lógica do SafeRTK Adapter, não do RTK upstream. O mock está dentro do próprio `smoke_safertk.sh`.
+
 ## Roadmap
 
 Ver [docs/roadmap.md](docs/roadmap.md). Sem datas, sem promessas. Issues + reactions guiam priorização.
@@ -93,4 +108,8 @@ MIT — ver [LICENSE](LICENSE).
 
 ## Author
 
-Built in Brazil by [@enricopiovaccari](https://github.com/eacp1991).
+Built by Enrico Piovaccari.
+
+- GitHub: [@enricopiovaccari](https://github.com/eacp1991)
+- Instagram: https://www.instagram.com/enricoacp/
+- LinkedIn: https://www.linkedin.com/in/enrico-piovaccari/
