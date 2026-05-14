@@ -27,7 +27,27 @@ export LC_NUMERIC=C
 [ -f "$HOME/.tokenometro/config" ] && source "$HOME/.tokenometro/config"
 
 # === Resolve env vars with defaults ===
-TZ_DETECTED=$(date +%Z 2>/dev/null || echo "UTC")
+# Detect the IANA zone name (e.g. "America/Sao_Paulo") rather than a numeric
+# offset abbreviation. macOS 14+ and some Linux distros return "-03" from
+# `date +%Z`, and exporting TZ="-03" triggers POSIX reverse interpretation
+# (the libc treats it as UTC+3, displaying times 6 hours off in Brazil).
+# Using the symlink target is robust across recent macOS and most Linux.
+detect_tz() {
+  local zone
+  zone=$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
+  if [ -n "$zone" ]; then
+    echo "$zone"
+    return
+  fi
+  # Fall back to whatever date prints, but reject pure numeric offsets
+  # (they break BSD date when re-exported via TZ).
+  zone=$(date +%Z 2>/dev/null)
+  case "$zone" in
+    [+-][0-9]*|"") echo "UTC" ;;
+    *)             echo "$zone" ;;
+  esac
+}
+TZ_DETECTED=$(detect_tz)
 export TZ="${TOKENOMETRO_TZ:-${TZ:-$TZ_DETECTED}}"
 THEME="${TOKENOMETRO_THEME:-default}"
 ECONOMY_MODE="${TOKENOMETRO_ECONOMY_MODE:-off}"
