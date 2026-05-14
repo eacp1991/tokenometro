@@ -3,6 +3,16 @@
 All notable changes to Tokenômetro are documented here.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1] — 2026-05-14
+
+### Fixed
+
+- **Timezone detection on macOS 14+ and DST-free Linux distros.** `date +%Z` returns a numeric offset like `-03` instead of an IANA abbreviation on systems where the local zone has no DST (Brazil since 2019). Exporting `TZ="-03"` triggers POSIX reverse interpretation in the libc — the time is rendered as UTC+3 rather than UTC-3, displaying the reset hour 6 hours ahead of the real local time. The fix uses `readlink /etc/localtime` to extract the canonical IANA zone name (e.g. `America/Sao_Paulo`) and falls back to UTC only when no zone name is available. Numeric offsets are explicitly rejected as TZ values.
+
+### Added
+
+- Regression test coverage for the statusLine reset-time rendering: a dedicated `tz_regression.json` fixture with a known epoch (`1778219400` = 2026-05-08 05:50:00 UTC) plus four assertions covering canonical zone, POSIX-reverse anti-regression, UTC explicit, and auto-detect non-numeric output.
+
 ## [Unreleased]
 
 ### Added (CP6 — Native Savings Engine prototype, 2026-05-14)
