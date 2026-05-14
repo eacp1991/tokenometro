@@ -23,6 +23,7 @@ run_step() {
 
 run_step "smoke_statusline" "$HERE/smoke_statusline.sh"
 run_step "smoke_safertk"    "$HERE/smoke_safertk.sh"
+run_step "smoke_native"     "$HERE/smoke_native.sh"
 run_step "audit_no_private_strings" "$HERE/audit_no_private_strings.sh"
 
 echo ""

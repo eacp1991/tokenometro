@@ -3,6 +3,26 @@
 All notable changes to Tokenômetro are documented here.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added (CP6 — Native Savings Engine prototype, 2026-05-14)
+
+- `savings/native_hook.py` — PreToolUse hook em Python stdlib, classifica comandos como BYPASS/WRAP/BLOCK
+- `savings/tokenosh.py` — executor controlado de read-only commands com compactação determinística e preservação de exit code
+- `savings/rules.json` — listas safe_read_commands + dangerous_patterns
+- 14 fixtures em `tests/fixtures/native/` (6 safe + 8 danger)
+- `tests/smoke_native.sh` — 66 assertions cobrindo 3 modes (off/observe/active), logging policy, secret redaction, compaction behavior, exit code, stderr handling, resilience
+- `docs/native-savings-engine.md` — documentação técnica + filosofia "saves only if semantics preserved"
+- CI atualizado: matrix continua macOS + Ubuntu, adicionado `python3 -m py_compile` + `bash -n` + `bash smoke_native.sh`
+- README seção curta "Experimental Native Savings Engine"
+
+### Notes
+
+- Off-by-default. v1.0.0 (release publicada) não é afetada.
+- SafeRTK Adapter continua sendo o caminho padrão.
+- Migration real é gradual: observe → active → default substitution. CP7+ vai dogfood em observe.
+- Nenhuma alteração em `install.sh`, `uninstall.sh`, `~/.claude/settings.json` real do user.
+
 ## [1.0.0] — 2026-05-13
 
 ### Added

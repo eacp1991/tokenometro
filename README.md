@@ -140,6 +140,20 @@ Env vars suportadas:
 - **Hooks/statusLine podem requerer nova sessão.** Claude Code carrega `settings.json` no boot. Em alguns casos recarrega automaticamente após `install.sh`; em outros precisa de nova sessão. Se não vir efeito, reabra o Claude Code.
 - **Detector (b) regex é genérico.** O regex `\b(head|tail)\b[^|]*>[^|]` pode disparar em comando composto multi-line onde `head/tail` aparece em outra parte da string. O reason text é genérico (`redirect-to-file (truncation risk)`) pra não mentir sobre comando.
 
+## Experimental Native Savings Engine
+
+Um caminho de economia de tokens **sem depender do RTK** está em prototype desde CP6.
+
+- **Off-by-default.** A v1.0 atual não ativa a engine nativa em nenhum cenário.
+- **Modes:** `off` (default, código presente mas inerte), `observe` (classifica + loga, sem alterar comando), `active` (WRAP comandos read-only seguros via `savings/tokenosh.py`).
+- **Conservador por design.** Anything composto (pipe, redirect, heredoc, `;`/`&&`/`||`), anything destrutivo (`rm`/`mv`/`cp`/`tee`/`sed -i`/`find -exec`/`xargs`), anything unknown → BYPASS.
+- **RTK-free.** Sem deps externos no runtime — Python stdlib only.
+- **Auditável.** Cada decisão logada em `~/.tokenometro/logs/native.log` com `rule_id` + hash do comando (sem expor o comando por default).
+
+Documentação técnica + filosofia em [docs/native-savings-engine.md](docs/native-savings-engine.md).
+
+**Status:** experimental, sem promessa de migração default. SafeRTK Adapter continua sendo o caminho padrão da v1.0. Migration real (se acontecer) é gradual: observe → active → default substitution.
+
 ## Roadmap
 
 Ver [docs/roadmap.md](docs/roadmap.md). Sem datas, sem promessas. Issues + reactions guiam priorização.

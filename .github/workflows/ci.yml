@@ -32,11 +32,14 @@ jobs:
           chmod +x \
             statusline/tokenometro.sh \
             savings/smart_hook.sh \
+            savings/native_hook.py \
+            savings/tokenosh.py \
             install.sh \
             uninstall.sh \
             tests/smoke.sh \
             tests/smoke_statusline.sh \
             tests/smoke_safertk.sh \
+            tests/smoke_native.sh \
             tests/audit_no_private_strings.sh
 
       - name: Shell syntax check
@@ -48,7 +51,14 @@ jobs:
           bash -n tests/smoke.sh
           bash -n tests/smoke_statusline.sh
           bash -n tests/smoke_safertk.sh
+          bash -n tests/smoke_native.sh
           bash -n tests/audit_no_private_strings.sh
+
+      - name: Python syntax check (Native Savings Engine)
+        run: |
+          python3 -m py_compile savings/native_hook.py
+          python3 -m py_compile savings/tokenosh.py
+          python3 -m json.tool savings/rules.json > /dev/null
 
       - name: Run smoke tests (mock RTK is created inside smoke_safertk.sh)
         run: bash tests/smoke.sh
